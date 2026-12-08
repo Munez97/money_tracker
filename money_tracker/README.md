@@ -141,6 +141,17 @@ during the database migration so their profiles remain visible.
 Recipients cannot open payment,
 recipient-management, summary, or administrator routes.
 
+All signed-in users can start direct or group conversations with other approved,
+enabled accounts. Conversation members alone can read its messages. The
+Notifications link counts unread conversations; administrators also see
+pending submissions and signup approvals in that count. Opening a conversation
+marks its current messages as read.
+
+The configured main administrator can disable or restore login access for
+approved accounts from **Admin accounts**. Disabling an account keeps its
+payments, submissions, and conversation history; it does not delete records.
+The configured main administrator account cannot be disabled from the app.
+
 On the **My submissions** page, a recipient can:
 
 - Write a status judgment, explanation, or essay.

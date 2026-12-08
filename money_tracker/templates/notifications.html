@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}Notifications · Money Tracker{% endblock %}
+
+{% block content %}
+  <section class="section-heading">
+    <div>
+      <p class="eyebrow">Updates</p>
+      <h1>Notifications</h1>
+      <p class="muted">Unread conversations and items that need your attention.</p>
+    </div>
+  </section>
+
+  <section class="notification-sections">
+    <article class="panel notification-section">
+      <div class="list-heading">
+        <h2>Unread conversations</h2>
+        <span class="count-pill">{{ unread_conversations|length }}</span>
+      </div>
+      {% for conversation in unread_conversations %}
+        <a class="notification-row" href="{{ url_for('open_conversation', conversation_id=conversation['id']) }}">
+          <span>{{ conversation['title'] or conversation['participant_names'] or 'Conversation' }}</span>
+          <span class="notification-badge">{{ conversation['unread_count'] }}</span>
+        </a>
+      {% else %}
+        <p class="muted">You’re all caught up on messages.</p>
+      {% endfor %}
+    </article>
+
+    {% if session.get('role') == 'admin' %}
+      <article class="panel notification-section">
+        <div class="list-heading">
+          <h2>New submissions</h2>
+          <span class="count-pill">{{ pending_submissions|length }}</span>
+        </div>
+        {% for submission in pending_submissions %}
+          <a class="notification-row" href="{{ url_for('admin_submissions') }}">
+            <span>New submission from {{ submission['recipient_name'] }}</span>
+            <small>{{ submission['created_at'] }}</small>
+          </a>
+        {% else %}
+          <p class="muted">No new submissions.</p>
+        {% endfor %}
+      </article>
+
+      <article class="panel notification-section">
+        <div class="list-heading">
+          <h2>Signup approvals</h2>
+          <span class="count-pill">{{ pending_signups|length }}</span>
+        </div>
+        {% for account in pending_signups %}
+          <a class="notification-row" href="{{ url_for('pending_signups') }}">
+            <span>Signup approval for {{ account['recipient_name'] or account['username'] }}</span>
+            <small>{{ account['username'] }}</small>
+          </a>
+        {% else %}
+          <p class="muted">No pending signup approvals.</p>
+        {% endfor %}
+      </article>
+    {% endif %}
+  </section>
+{% endblock %}

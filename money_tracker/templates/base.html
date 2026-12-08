@@ -25,6 +25,13 @@
           <a class="nav-link" href="{{ url_for('payments') }}"><span class="nav-icon">▣</span>Payments</a>
           <a class="nav-link" href="{{ url_for('summary') }}"><span class="nav-icon">◫</span>Summary</a>
           <a class="nav-link" href="{{ url_for('admin_submissions') }}"><span class="nav-icon">✓</span>Judgments</a>
+          <a class="nav-link" href="{{ url_for('messages') }}"><span class="nav-icon">✉</span>Messages</a>
+          <a class="nav-link" href="{{ url_for('notifications') }}">
+            <span class="nav-icon">◉</span>Notifications
+            {% if notification_count %}
+              <span class="notification-badge">{{ '99+' if notification_count > 99 else notification_count }}</span>
+            {% endif %}
+          </a>
           <a class="nav-link" href="{{ url_for('create_recipient_account') }}"><span class="nav-icon">◎</span>Accounts</a>
           <a class="nav-link" href="{{ url_for('pending_signups') }}"><span class="nav-icon">＋</span>Approvals</a>
           {% if is_main_admin %}
@@ -33,6 +40,13 @@
         {% else %}
           <a class="nav-link" href="{{ url_for('index') }}"><span class="nav-icon">⌂</span>Overview</a>
           <a class="nav-link" href="{{ url_for('submissions') }}"><span class="nav-icon">✓</span>My submissions</a>
+          <a class="nav-link" href="{{ url_for('messages') }}"><span class="nav-icon">✉</span>Messages</a>
+          <a class="nav-link" href="{{ url_for('notifications') }}">
+            <span class="nav-icon">◉</span>Notifications
+            {% if notification_count %}
+              <span class="notification-badge">{{ '99+' if notification_count > 99 else notification_count }}</span>
+            {% endif %}
+          </a>
           <a class="nav-link" href="{{ url_for('recipient_profile') }}"><span class="nav-icon">◎</span>My profile</a>
         {% endif %}
       </nav>

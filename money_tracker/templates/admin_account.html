@@ -7,7 +7,7 @@
     <div>
       <p class="eyebrow">Main administrator</p>
       <h1>Admin accounts</h1>
-      <p class="muted">Only the configured main account can create administrator logins.</p>
+      <p class="muted">Create administrator logins or disable access to an account while keeping its records.</p>
     </div>
   </section>
 
@@ -35,17 +35,38 @@
 
   <section class="recipient-list-section">
     <div class="list-heading">
-      <h2>Administrator logins</h2>
-      <span class="count-pill">{{ admin_accounts|length }}</span>
+      <h2>Account access</h2>
+      <span class="count-pill">{{ managed_accounts|length }}</span>
     </div>
     <div class="recipient-list">
-      {% for account in admin_accounts %}
+      {% for account in managed_accounts %}
         <article class="panel recipient-card">
           <div class="recipient-details">
-            <span class="recipient-avatar" aria-hidden="true">{{ account['username'][:1]|upper }}</span>
-            <h3>{{ account['username'] }}</h3>
+            <span class="recipient-avatar" aria-hidden="true">{{ (account['recipient_name'] or account['username'])[:1]|upper }}</span>
+            <div>
+              <h3>{{ account['recipient_name'] or account['username'] }}</h3>
+              <p>Username: {{ account['username'] }} · {{ account['role']|title }}</p>
+              <span class="status-pill {{ 'status-pending' if account['account_disabled'] else 'status-reviewed' }}">
+                {{ 'Login disabled' if account['account_disabled'] else 'Login enabled' }}
+              </span>
+            </div>
           </div>
+          {% if account['id'] != session.get('user_id') %}
+            <div class="recipient-actions">
+              <form method="post" action="{{ url_for('toggle_account_access', account_id=account['id']) }}"
+                    onsubmit="return confirm('{{ 'Restore this account’s login access?' if account['account_disabled'] else 'Disable this account’s login access? Existing records will be kept.' }}')">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="button {{ 'button-quiet' if account['account_disabled'] else 'button-danger' }}" type="submit">
+                  {{ 'Restore login' if account['account_disabled'] else 'Disable login' }}
+                </button>
+              </form>
+            </div>
+          {% endif %}
         </article>
+      {% else %}
+        <div class="panel empty-state">
+          <h3>No approved accounts yet</h3>
+        </div>
       {% endfor %}
     </div>
   </section>

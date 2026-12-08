@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block title %}{{ conversation_title }} · Messages{% endblock %}
+
+{% block content %}
+  <section class="section-heading conversation-heading">
+    <div>
+      <p class="eyebrow"><a href="{{ url_for('messages') }}">Messages</a></p>
+      <h1>{{ conversation_title }}</h1>
+    </div>
+  </section>
+
+  <section class="panel chat-panel">
+    <div class="chat-message-list" aria-live="polite">
+      {% for message in messages %}
+        <article class="chat-message {{ 'chat-message-own' if message['sender_id'] == session.get('user_id') else '' }}">
+          <div class="chat-message-meta">
+            <strong>
+              {% if message['sender_id'] == session.get('user_id') %}
+                You
+              {% else %}
+                {{ message['sender_name'] or message['sender_username'] or 'Former account' }}
+              {% endif %}
+            </strong>
+            <time>{{ message['created_at'] }}</time>
+          </div>
+          <p>{{ message['body'] }}</p>
+        </article>
+      {% else %}
+        <div class="empty-state">
+          <h3>No messages yet</h3>
+          <p>Send the first message to start the conversation.</p>
+        </div>
+      {% endfor %}
+    </div>
+
+    <form class="chat-compose-form" method="post">
+      {{ form.hidden_tag() }}
+      <div class="field">
+        {{ form.body.label }}
+        {{ form.body(rows=3, maxlength=2000, placeholder="Write a message…") }}
+        {% for error in form.body.errors %}
+          <span class="field-error">{{ error }}</span>
+        {% endfor %}
+      </div>
+      {{ form.submit(class_="button button-primary") }}
+    </form>
+  </section>
+{% endblock %}

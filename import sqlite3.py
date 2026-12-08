@@ -46,6 +46,7 @@ from wtforms import (
     DecimalField,
     PasswordField,
     SelectField,
+    SelectMultipleField,
     StringField,
     SubmitField,
     TextAreaField,
@@ -257,6 +258,28 @@ class RecipientProfileForm(FlaskForm):
     submit = SubmitField("Save profile")
 
 
+class ConversationForm(FlaskForm):
+    """Create a private direct or group conversation."""
+
+    title = StringField("Group name (optional)", validators=[Length(max=100)])
+    participants = SelectMultipleField(
+        "Add people",
+        coerce=int,
+        validators=[DataRequired(message="Choose at least one person to chat with.")],
+    )
+    submit = SubmitField("Start conversation")
+
+
+class ChatMessageForm(FlaskForm):
+    """Send a message to the current conversation."""
+
+    body = TextAreaField(
+        "Message",
+        validators=[DataRequired(), Length(max=2000)],
+    )
+    submit = SubmitField("Send")
+
+
 # ============================================================================
 # Database helpers and private-file helpers
 # ============================================================================
@@ -320,7 +343,7 @@ def remove_profile_picture(filename):
 
 
 def init_db():
-    """Create and migrate the account, recipient, payment, and submission tables."""
+    """Create and migrate account, payment, submission, and chat tables."""
     PROJECT_DIR.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(DATABASE)) as db, db:
         # CREATE TABLE IF NOT EXISTS is safe for both first-time setup and restarts.
@@ -364,6 +387,10 @@ def init_db():
         if "account_approved" not in existing_columns:
             db.execute(
                 "ALTER TABLE users ADD COLUMN account_approved INTEGER NOT NULL DEFAULT 1"
+            )
+        if "account_disabled" not in existing_columns:
+            db.execute(
+                "ALTER TABLE users ADD COLUMN account_disabled INTEGER NOT NULL DEFAULT 0"
             )
         db.execute(
             "UPDATE users SET role = 'admin' WHERE role IS NULL OR role = ''"
@@ -410,6 +437,38 @@ def init_db():
                 FOREIGN KEY (recipient_id, user_id)
                     REFERENCES recipients(id, user_id)
                     ON DELETE RESTRICT
+            )
+        """)
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS conversations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL DEFAULT '',
+                created_by INTEGER,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+            )
+        """)
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS conversation_members (
+                conversation_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                last_read_message_id INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (conversation_id, user_id),
+                FOREIGN KEY (conversation_id) REFERENCES conversations(id)
+                    ON DELETE CASCADE,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            )
+        """)
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS chat_messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                conversation_id INTEGER NOT NULL,
+                sender_id INTEGER,
+                body TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (conversation_id) REFERENCES conversations(id)
+                    ON DELETE CASCADE,
+                FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE SET NULL
             )
         """)
         admin_username = os.environ.get("ADMIN_USERNAME", "").strip()
@@ -461,6 +520,14 @@ def login_required(view):
     def wrapped_view(**kwargs):
         if "user_id" not in session:
             return redirect(url_for("login"))
+        account = get_db().execute(
+            "SELECT account_disabled FROM users WHERE id = ?",
+            (session["user_id"],),
+        ).fetchone()
+        if account is None or account["account_disabled"]:
+            session.clear()
+            flash("This account has been disabled.", "error")
+            return redirect(url_for("login"))
         return view(**kwargs)
 
     return wrapped_view
@@ -506,10 +573,53 @@ def main_admin_required(view):
 def inject_main_admin_flag():
     """Expose whether the signed-in user is the configured bootstrap admin."""
     configured_admin = os.environ.get("ADMIN_USERNAME", "").strip()
+    unread_chat_count = 0
+    pending_submission_count = 0
+    pending_signup_count = 0
+    if session.get("user_id"):
+        db = get_db()
+        user_id = session["user_id"]
+        unread_chat_count = db.execute(
+            """
+            SELECT COUNT(*)
+            FROM conversation_members AS cm
+            WHERE cm.user_id = ?
+                AND EXISTS (
+                    SELECT 1
+                    FROM chat_messages AS m
+                    WHERE m.conversation_id = cm.conversation_id
+                        AND m.id > cm.last_read_message_id
+                        AND (m.sender_id IS NULL OR m.sender_id != cm.user_id)
+                )
+            """,
+            (user_id,),
+        ).fetchone()[0]
+        if session.get("role") == "admin":
+            pending_submission_count = db.execute(
+                """
+                SELECT COUNT(*) FROM submissions
+                WHERE admin_id = ? AND status = 'pending'
+                """,
+                (user_id,),
+            ).fetchone()[0]
+            pending_signup_count = db.execute(
+                """
+                SELECT COUNT(*) FROM users
+                WHERE role = 'recipient' AND account_approved = 0
+                    AND account_disabled = 0
+                """
+            ).fetchone()[0]
+    notification_count = (
+        unread_chat_count + pending_submission_count + pending_signup_count
+    )
     return {
         "is_main_admin": bool(
             configured_admin and session.get("username") == configured_admin
-        )
+        ),
+        "unread_chat_count": unread_chat_count,
+        "pending_submission_count": pending_submission_count,
+        "pending_signup_count": pending_signup_count,
+        "notification_count": notification_count,
     }
 
 
@@ -599,7 +709,8 @@ def login():
         username = form.username.data.strip()
         user = get_db().execute(
             """
-            SELECT id, username, password_hash, role, account_approved
+            SELECT id, username, password_hash, role, account_approved,
+                   account_disabled
             FROM users
             WHERE username = ?
             """,
@@ -610,6 +721,8 @@ def login():
             user["password_hash"], form.password.data
         ):
             flash("The username or password was not recognized.", "error")
+        elif user["account_disabled"]:
+            flash("This account has been disabled. Contact an administrator.", "error")
         elif not user["account_approved"]:
             flash(
                 "Your account is awaiting administrator approval before you can sign in.",
@@ -761,6 +874,261 @@ def recipient_profile_picture(account_id):
 def dashboard():
     """Show the signed-in user's workspace."""
     return render_template("dashboard.html")
+
+
+def conversation_summary_query():
+    """Return a query for conversations visible to the signed-in user."""
+    return """
+        SELECT c.id, c.title, c.created_at,
+               (
+                   SELECT group_concat(
+                       COALESCE(NULLIF(u.recipient_name, ''), u.username), ', '
+                   )
+                   FROM conversation_members AS other_cm
+                   JOIN users AS u ON u.id = other_cm.user_id
+                   WHERE other_cm.conversation_id = c.id
+                       AND other_cm.user_id != ?
+               ) AS participant_names,
+               (
+                   SELECT m.body
+                   FROM chat_messages AS m
+                   WHERE m.conversation_id = c.id
+                   ORDER BY m.id DESC
+                   LIMIT 1
+               ) AS last_message,
+               (
+                   SELECT m.created_at
+                   FROM chat_messages AS m
+                   WHERE m.conversation_id = c.id
+                   ORDER BY m.id DESC
+                   LIMIT 1
+               ) AS last_message_at,
+               (
+                   SELECT COUNT(*)
+                   FROM chat_messages AS m
+                   JOIN conversation_members AS own_cm
+                     ON own_cm.conversation_id = m.conversation_id
+                    AND own_cm.user_id = ?
+                   WHERE m.conversation_id = c.id
+                       AND m.id > own_cm.last_read_message_id
+                       AND (m.sender_id IS NULL OR m.sender_id != own_cm.user_id)
+               ) AS unread_count
+        FROM conversations AS c
+        JOIN conversation_members AS cm
+          ON cm.conversation_id = c.id AND cm.user_id = ?
+        ORDER BY COALESCE(last_message_at, c.created_at) DESC, c.id DESC
+    """
+
+
+@app.route("/messages", methods=["GET", "POST"])
+@login_required
+def messages():
+    """List conversations and create a private direct or group conversation."""
+    db = get_db()
+    user_id = session["user_id"]
+    form = ConversationForm()
+    people = db.execute(
+        """
+        SELECT id, username, recipient_name, role
+        FROM users
+        WHERE id != ? AND account_approved = 1 AND account_disabled = 0
+        ORDER BY role, COALESCE(NULLIF(recipient_name, ''), username) COLLATE NOCASE
+        """,
+        (user_id,),
+    ).fetchall()
+    form.participants.choices = [
+        (
+            person["id"],
+            "{} ({})".format(
+                person["recipient_name"] or person["username"],
+                person["role"],
+            ),
+        )
+        for person in people
+    ]
+
+    if form.validate_on_submit():
+        selected_ids = list(dict.fromkeys(form.participants.data))
+        valid_ids = {
+            row["id"]
+            for row in db.execute(
+                """
+                SELECT id FROM users
+                WHERE account_approved = 1 AND account_disabled = 0
+                """
+            ).fetchall()
+        }
+        if user_id in selected_ids or not set(selected_ids).issubset(valid_ids):
+            flash("One or more selected accounts are unavailable.", "error")
+        else:
+            created_at = datetime.now().isoformat(timespec="seconds")
+            cursor = db.execute(
+                """
+                INSERT INTO conversations (title, created_by, created_at)
+                VALUES (?, ?, ?)
+                """,
+                (form.title.data.strip(), user_id, created_at),
+            )
+            conversation_id = cursor.lastrowid
+            db.executemany(
+                """
+                INSERT INTO conversation_members (conversation_id, user_id)
+                VALUES (?, ?)
+                """,
+                [
+                    (conversation_id, participant_id)
+                    for participant_id in [user_id, *selected_ids]
+                ],
+            )
+            db.commit()
+            return redirect(
+                url_for("open_conversation", conversation_id=conversation_id)
+            )
+
+    conversations = db.execute(
+        conversation_summary_query(),
+        (user_id, user_id, user_id),
+    ).fetchall()
+    return render_template(
+        "messages.html",
+        form=form,
+        people=people,
+        conversations=conversations,
+    )
+
+
+@app.route("/messages/<int:conversation_id>", methods=["GET", "POST"])
+@login_required
+def open_conversation(conversation_id):
+    """Read or send messages in a conversation the current user belongs to."""
+    db = get_db()
+    user_id = session["user_id"]
+    conversation = db.execute(
+        """
+        SELECT c.id, c.title, c.created_at
+        FROM conversations AS c
+        JOIN conversation_members AS cm
+          ON cm.conversation_id = c.id AND cm.user_id = ?
+        WHERE c.id = ?
+        """,
+        (user_id, conversation_id),
+    ).fetchone()
+    if conversation is None:
+        abort(404)
+
+    form = ChatMessageForm()
+    if form.validate_on_submit():
+        db.execute(
+            """
+            INSERT INTO chat_messages (conversation_id, sender_id, body, created_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (
+                conversation_id,
+                user_id,
+                form.body.data.strip(),
+                datetime.now().isoformat(timespec="seconds"),
+            ),
+        )
+        db.commit()
+        return redirect(
+            url_for("open_conversation", conversation_id=conversation_id)
+        )
+
+    last_message = db.execute(
+        "SELECT COALESCE(MAX(id), 0) FROM chat_messages WHERE conversation_id = ?",
+        (conversation_id,),
+    ).fetchone()[0]
+    db.execute(
+        """
+        UPDATE conversation_members
+        SET last_read_message_id = ?
+        WHERE conversation_id = ? AND user_id = ?
+        """,
+        (last_message, conversation_id, user_id),
+    )
+    db.commit()
+
+    people = db.execute(
+        """
+        SELECT COALESCE(NULLIF(u.recipient_name, ''), u.username) AS display_name
+        FROM conversation_members AS cm
+        JOIN users AS u ON u.id = cm.user_id
+        WHERE cm.conversation_id = ? AND cm.user_id != ?
+        ORDER BY display_name COLLATE NOCASE
+        """,
+        (conversation_id, user_id),
+    ).fetchall()
+    message_rows = db.execute(
+        """
+        SELECT m.id, m.body, m.created_at, m.sender_id,
+               COALESCE(NULLIF(u.recipient_name, ''), u.username) AS sender_name,
+               u.username AS sender_username
+        FROM chat_messages AS m
+        LEFT JOIN users AS u ON u.id = m.sender_id
+        WHERE m.conversation_id = ?
+        ORDER BY m.id
+        """,
+        (conversation_id,),
+    ).fetchall()
+    title = conversation["title"] or ", ".join(
+        person["display_name"] for person in people
+    )
+    return render_template(
+        "conversation.html",
+        conversation=conversation,
+        conversation_title=title or "Conversation",
+        messages=message_rows,
+        form=form,
+    )
+
+
+@app.route("/notifications")
+@login_required
+def notifications():
+    """Show unread conversations and outstanding administrator work."""
+    db = get_db()
+    user_id = session["user_id"]
+    unread_conversations = db.execute(
+        conversation_summary_query(),
+        (user_id, user_id, user_id),
+    ).fetchall()
+    unread_conversations = [
+        conversation
+        for conversation in unread_conversations
+        if conversation["unread_count"]
+    ]
+
+    pending_submissions = []
+    pending_signups = []
+    if session.get("role") == "admin":
+        pending_submissions = db.execute(
+            """
+            SELECT s.id, s.created_at,
+                   COALESCE(NULLIF(u.recipient_name, ''), u.username) AS recipient_name
+            FROM submissions AS s
+            JOIN users AS u ON u.id = s.recipient_id
+            WHERE s.admin_id = ? AND s.status = 'pending'
+            ORDER BY s.created_at DESC, s.id DESC
+            """,
+            (user_id,),
+        ).fetchall()
+        pending_signups = db.execute(
+            """
+            SELECT id, username, recipient_name
+            FROM users
+            WHERE role = 'recipient' AND account_approved = 0
+                AND account_disabled = 0
+            ORDER BY id
+            """
+        ).fetchall()
+
+    return render_template(
+        "notifications.html",
+        unread_conversations=unread_conversations,
+        pending_submissions=pending_submissions,
+        pending_signups=pending_signups,
+    )
 
 
 # ============================================================================
@@ -1857,14 +2225,66 @@ def create_admin_account():
             flash("Administrator account created.", "success")
             return redirect(url_for("create_admin_account"))
 
-    admin_accounts = db.execute(
-        "SELECT id, username FROM users WHERE role = 'admin' ORDER BY username"
+    managed_accounts = db.execute(
+        """
+        SELECT id, username, recipient_name, role, account_disabled
+        FROM users
+        WHERE account_approved = 1
+        ORDER BY role, username COLLATE NOCASE
+        """
     ).fetchall()
     return render_template(
         "admin_account.html",
         form=form,
-        admin_accounts=admin_accounts,
+        managed_accounts=managed_accounts,
     )
+
+
+@app.route("/admin/accounts/<int:account_id>/toggle-access", methods=["POST"])
+@login_required
+@role_required("admin")
+@main_admin_required
+def toggle_account_access(account_id):
+    """Disable or restore a login while retaining its account history."""
+    if account_id == session["user_id"]:
+        flash("You cannot disable your own main administrator account.", "error")
+        return redirect(url_for("create_admin_account"))
+
+    db = get_db()
+    configured_admin = os.environ.get("ADMIN_USERNAME", "").strip()
+    protected_admin = db.execute(
+        "SELECT id FROM users WHERE username = ? AND role = 'admin'",
+        (configured_admin,),
+    ).fetchone()
+    if protected_admin is not None and protected_admin["id"] == account_id:
+        flash("The configured main administrator account cannot be disabled.", "error")
+        return redirect(url_for("create_admin_account"))
+
+    account = db.execute(
+        """
+        SELECT id, username, account_disabled
+        FROM users
+        WHERE id = ? AND account_approved = 1
+        """,
+        (account_id,),
+    ).fetchone()
+    if account is None:
+        flash("That account was not found.", "error")
+        return redirect(url_for("create_admin_account"))
+
+    new_disabled_state = 0 if account["account_disabled"] else 1
+    db.execute(
+        "UPDATE users SET account_disabled = ? WHERE id = ?",
+        (new_disabled_state, account_id),
+    )
+    db.commit()
+    flash(
+        "Account access disabled; its history was kept."
+        if new_disabled_state
+        else "Account access restored.",
+        "success",
+    )
+    return redirect(url_for("create_admin_account"))
 
 
 @app.route("/admin/signups")

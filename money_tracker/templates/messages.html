@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}Messages · Money Tracker{% endblock %}
+
+{% block content %}
+  <section class="section-heading">
+    <div>
+      <p class="eyebrow">Private conversations</p>
+      <h1>Messages</h1>
+      <p class="muted">Start a direct chat or add several people to a group conversation.</p>
+    </div>
+  </section>
+
+  <section class="panel recipient-form-panel chat-create-panel">
+    <h2>Start a conversation</h2>
+    <form class="form-stack" method="post">
+      {{ form.hidden_tag() }}
+      <div class="field">
+        {{ form.title.label }}
+        {{ form.title(placeholder="Optional name for a group") }}
+        {% for error in form.title.errors %}
+          <span class="field-error">{{ error }}</span>
+        {% endfor %}
+      </div>
+      <div class="field">
+        {{ form.participants.label }}
+        {{ form.participants(size=7) }}
+        <span class="field-hint">Select one person for a direct chat, or several for a group.</span>
+        {% for error in form.participants.errors %}
+          <span class="field-error">{{ error }}</span>
+        {% endfor %}
+      </div>
+      {{ form.submit(class_="button button-primary") }}
+    </form>
+  </section>
+
+  <section class="recipient-list-section">
+    <div class="list-heading">
+      <h2>Your conversations</h2>
+      <span class="count-pill">{{ conversations|length }}</span>
+    </div>
+    <div class="conversation-list">
+      {% for conversation in conversations %}
+        <a class="panel conversation-card" href="{{ url_for('open_conversation', conversation_id=conversation['id']) }}">
+          <span class="recipient-avatar" aria-hidden="true">{{ (conversation['title'] or conversation['participant_names'] or 'C')[:1]|upper }}</span>
+          <span class="conversation-card-copy">
+            <strong>{{ conversation['title'] or conversation['participant_names'] or 'Conversation' }}</strong>
+            <small>{{ conversation['last_message'] or 'No messages yet' }}</small>
+          </span>
+          {% if conversation['unread_count'] %}
+            <span class="notification-badge" aria-label="{{ conversation['unread_count'] }} unread messages">
+              {{ '99+' if conversation['unread_count'] > 99 else conversation['unread_count'] }}
+            </span>
+          {% endif %}
+        </a>
+      {% else %}
+        <div class="panel empty-state">
+          <h3>No conversations yet</h3>
+          <p>Start a conversation with someone above.</p>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+{% endblock %}
