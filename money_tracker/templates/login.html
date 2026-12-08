@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}Sign in · Money Tracker{% endblock %}
+
+{% block content %}
+  <section class="auth-layout">
+    <div class="auth-intro">
+      <p class="eyebrow">Group payments, made clear</p>
+      <h1>Know where every contribution goes.</h1>
+      <p>Sign in to keep recipient and payment records organized in one place.</p>
+    </div>
+    <div class="panel auth-panel">
+      <h2>Welcome back</h2>
+      <p class="muted">Enter your account details to continue.</p>
+      <form method="post" class="form-stack">
+        {{ form.hidden_tag() }}
+        <div class="field">
+          {{ form.username.label }}
+          {{ form.username(autocomplete="username", placeholder="Your username") }}
+          {% for error in form.username.errors %}
+            <span class="field-error">{{ error }}</span>
+          {% endfor %}
+        </div>
+        <div class="field">
+          {{ form.password.label }}
+          {{ form.password(autocomplete="current-password", placeholder="Your password") }}
+          {% for error in form.password.errors %}
+            <span class="field-error">{{ error }}</span>
+          {% endfor %}
+        </div>
+        {{ form.submit(class_="button button-primary button-wide") }}
+      </form>
+      <p class="auth-switch">New here? <a href="{{ url_for('register') }}">Create an account</a></p>
+    </div>
+  </section>
+{% endblock %}

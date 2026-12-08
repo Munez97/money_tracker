@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+
+{% if editing %}
+  {% set page_title = "Edit payment · Money Tracker" %}
+{% else %}
+  {% set page_title = "Payments · Money Tracker" %}
+{% endif %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block content %}
+  <section class="section-heading">
+    <div>
+      <p class="eyebrow">Money sent</p>
+      <h1>{% if editing %}Edit payment{% else %}Payments{% endif %}</h1>
+      <p class="muted">Record each payment and find it later with filters.</p>
+    </div>
+  </section>
+
+  <section class="panel payment-form-panel">
+    <h2>{% if editing %}Update payment{% else %}Record a payment{% endif %}</h2>
+    {% if not recipients %}
+      <p class="muted">Add a recipient before recording payments. <a href="{{ url_for('recipients') }}">Manage recipients</a></p>
+    {% endif %}
+    <form
+      class="payment-form"
+      method="post"
+      action="{% if editing %}{{ url_for('edit_payment', payment_id=payment_id) }}{% else %}{{ url_for('payments') }}{% endif %}"
+    >
+      {{ form.hidden_tag() }}
+      <div class="field">
+        {{ form.recipient_id.label }}
+        {{ form.recipient_id() }}
+        {% for error in form.recipient_id.errors %}
+          <span class="field-error">{{ error }}</span>
+        {% endfor %}
+      </div>
+      <div class="field">
+        {{ form.amount.label }}
+        {{ form.amount(type="number", min="0.01", step="0.01", placeholder="0.00", inputmode="decimal") }}
+        {% for error in form.amount.errors %}
+          <span class="field-error">{{ error }}</span>
+        {% endfor %}
+      </div>
+      <div class="field">
+        {{ form.payment_date.label }}
+        {{ form.payment_date(type="date") }}
+        {% for error in form.payment_date.errors %}
+          <span class="field-error">{{ error }}</span>
+        {% endfor %}
+      </div>
+      <div class="field">
+        {{ form.payment_method.label }}
+        {{ form.payment_method() }}
+        {% for error in form.payment_method.errors %}
+          <span class="field-error">{{ error }}</span>
+        {% endfor %}
+      </div>
+      <div class="field payment-note-field">
+        {{ form.note.label }}
+        {{ form.note(placeholder="Optional details", maxlength="1000", rows="2") }}
+        {% for error in form.note.errors %}
+          <span class="field-error">{{ error }}</span>
+        {% endfor %}
+      </div>
+      <div class="form-actions payment-form-actions">
+        {{ form.submit(class_="button button-primary") }}
+        {% if editing %}
+          <a class="button button-quiet" href="{{ url_for('payments') }}">Cancel</a>
+        {% endif %}
+      </div>
+    </form>
+  </section>
+
+  {% if not editing %}
+    <section class="panel filter-panel">
+      <div class="filter-heading">
+        <h2>Filter payments</h2>
+        <a href="{{ url_for('payments') }}">Clear filters</a>
+      </div>
+      <form class="filter-form" method="get" action="{{ url_for('payments') }}">
+        <div class="field">
+          <label for="start_date">From</label>
+          <input id="start_date" name="start_date" type="date" value="{{ filters.start_date }}">
+        </div>
+        <div class="field">
+          <label for="end_date">To</label>
+          <input id="end_date" name="end_date" type="date" value="{{ filters.end_date }}">
+        </div>
+        <div class="field">
+          <label for="recipient_id">Recipient</label>
+          <select id="recipient_id" name="recipient_id">
+            <option value="">All recipients</option>
+            {% for item in recipients %}
+              <option value="{{ item['id'] }}" {% if filters.recipient_id == item['id'] %}selected{% endif %}>
+                {{ item['name'] }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <button class="button button-primary" type="submit">Apply filters</button>
+      </form>
+    </section>
+
+    <section class="panel csv-tools">
+      <div class="csv-intro">
+        <div>
+          <h2>CSV tools</h2>
+          <p>Export your payment history or import rows from a spreadsheet.</p>
+        </div>
+        <div class="csv-downloads">
+          <a class="button button-quiet" href="{{ url_for('payment_import_template') }}">Download CSV template</a>
+          <a class="button button-primary" href="{{ url_for('export_payments') }}">Export all payments</a>
+        </div>
+      </div>
+      <form class="csv-import-form" method="post" action="{{ url_for('import_payments') }}" enctype="multipart/form-data">
+        {{ import_form.hidden_tag() }}
+        <div class="field">
+          {{ import_form.file.label }}
+          {{ import_form.file(accept=".csv") }}
+          {% for error in import_form.file.errors %}
+            <span class="field-error">{{ error }}</span>
+          {% endfor %}
+          <span class="field-hint">CSV columns: recipient, amount, date, payment_method, note. Maximum size: 2 MB.</span>
+        </div>
+        {{ import_form.submit(class_="button button-quiet") }}
+      </form>
+    </section>
+
+    <section class="payment-list-section">
+      <div class="list-heading">
+        <h2>Payment history</h2>
+        <span class="count-pill">{{ payments|length }}</span>
+      </div>
+      <div class="panel table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Recipient</th>
+              <th>Method</th>
+              <th class="amount-cell">Amount</th>
+              <th>Note</th>
+              <th><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for payment in payments %}
+              <tr>
+                <td>{{ payment['payment_date'] }}</td>
+                <td class="table-primary-cell">{{ payment['recipient_name'] }}</td>
+                <td>{{ payment['payment_method'] }}</td>
+                <td class="amount-cell">{{ "%.2f"|format(payment['amount']) }}</td>
+                <td class="payment-table-note">{{ payment['note'] or "—" }}</td>
+                <td>
+                  <div class="table-actions">
+                    <a class="button button-quiet button-small" href="{{ url_for('edit_payment', payment_id=payment['id']) }}">Edit</a>
+                    <form method="post" action="{{ url_for('delete_payment', payment_id=payment['id']) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button class="button button-danger button-small" type="submit">Delete</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            {% else %}
+              <tr>
+                <td class="table-empty" colspan="6">
+                  {% if filters.start_date or filters.end_date or filters.recipient_id %}
+                    No payments match these filters.
+                  {% else %}
+                    No payments recorded yet.
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% endif %}
+{% endblock %}

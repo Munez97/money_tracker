@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Create account · Money Tracker{% endblock %}
+
+{% block content %}
+  <section class="auth-layout">
+    <div class="auth-intro">
+      <p class="eyebrow">Recipient account</p>
+      <h1>Share your judgment with confidence.</h1>
+      <p>Recipient registration creates a private account for status explanations and file submissions.</p>
+    </div>
+    <div class="panel auth-panel">
+      <h2>Create your account</h2>
+      <p class="muted">Choose a username and a strong password.</p>
+      <form method="post" class="form-stack">
+        {{ form.hidden_tag() }}
+        <div class="field">
+          {{ form.username.label }}
+          {{ form.username(autocomplete="username", placeholder="At least 3 characters") }}
+          {% for error in form.username.errors %}
+            <span class="field-error">{{ error }}</span>
+          {% endfor %}
+        </div>
+        <div class="field">
+          {{ form.password.label }}
+          {{ form.password(autocomplete="new-password", placeholder="At least 8 characters") }}
+          {% for error in form.password.errors %}
+            <span class="field-error">{{ error }}</span>
+          {% endfor %}
+        </div>
+        <div class="field">
+          {{ form.recipient_name.label }}
+          {{ form.recipient_name(placeholder="Your name or organization") }}
+          {% for error in form.recipient_name.errors %}
+            <span class="field-error">{{ error }}</span>
+          {% endfor %}
+        </div>
+        {{ form.submit(class_="button button-primary button-wide") }}
+      </form>
+      <p class="auth-switch">Already registered? <a href="{{ url_for('login') }}">Sign in</a></p>
+    </div>
+  </section>
+{% endblock %}

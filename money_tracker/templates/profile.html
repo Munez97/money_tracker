@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}My profile · Money Tracker{% endblock %}
+
+{% block content %}
+  <section class="section-heading">
+    <div>
+      <p class="eyebrow">Recipient account</p>
+      <h1>My profile</h1>
+      <p class="muted">Update the name and username shown to your administrator, and add a profile picture.</p>
+    </div>
+  </section>
+
+  <section class="profile-layout">
+    <div class="panel profile-preview">
+      {% if account['profile_picture'] %}
+        <img
+          class="profile-picture-large"
+          src="{{ url_for('recipient_profile_picture', account_id=account['id']) }}"
+          alt="Your profile picture">
+      {% else %}
+        <span class="profile-picture-placeholder" aria-hidden="true">
+          {{ (account['recipient_name'] or account['username'])[:1]|upper }}
+        </span>
+      {% endif %}
+      <h2>{{ account['recipient_name'] or account['username'] }}</h2>
+      <p class="muted">Username: {{ account['username'] }}</p>
+      <p class="profile-visibility">
+        Profile visibility:
+        <strong>{{ 'Active' if account['is_active'] else 'Inactive' }}</strong>
+      </p>
+    </div>
+
+    <div class="panel profile-form-panel">
+      <h2>Edit profile</h2>
+      <form class="form-stack" method="post" enctype="multipart/form-data">
+        {{ form.hidden_tag() }}
+        <div class="field">
+          {{ form.username.label }}
+          {{ form.username(autocomplete="username") }}
+          {% for error in form.username.errors %}
+            <span class="field-error">{{ error }}</span>
+          {% endfor %}
+        </div>
+        <div class="field">
+          {{ form.recipient_name.label }}
+          {{ form.recipient_name(autocomplete="name") }}
+          {% for error in form.recipient_name.errors %}
+            <span class="field-error">{{ error }}</span>
+          {% endfor %}
+        </div>
+        <div class="field">
+          {{ form.profile_picture.label }}
+          {{ form.profile_picture(accept="image/png,image/jpeg") }}
+          <span class="field-hint">PNG or JPEG, up to 5 MB. Images are resized before storage.</span>
+          {% for error in form.profile_picture.errors %}
+            <span class="field-error">{{ error }}</span>
+          {% endfor %}
+        </div>
+        {{ form.submit(class_="button button-primary") }}
+      </form>
+    </div>
+  </section>
+{% endblock %}

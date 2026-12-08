@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}Admin accounts · Money Tracker{% endblock %}
+
+{% block content %}
+  <section class="section-heading">
+    <div>
+      <p class="eyebrow">Main administrator</p>
+      <h1>Admin accounts</h1>
+      <p class="muted">Only the configured main account can create administrator logins.</p>
+    </div>
+  </section>
+
+  <section class="panel recipient-form-panel">
+    <h2>Create an administrator login</h2>
+    <form class="form-stack" method="post">
+      {{ form.hidden_tag() }}
+      <div class="field">
+        {{ form.username.label }}
+        {{ form.username(autocomplete="username", placeholder="Login username") }}
+        {% for error in form.username.errors %}
+          <span class="field-error">{{ error }}</span>
+        {% endfor %}
+      </div>
+      <div class="field">
+        {{ form.password.label }}
+        {{ form.password(autocomplete="new-password", placeholder="At least 8 characters") }}
+        {% for error in form.password.errors %}
+          <span class="field-error">{{ error }}</span>
+        {% endfor %}
+      </div>
+      {{ form.submit(class_="button button-primary") }}
+    </form>
+  </section>
+
+  <section class="recipient-list-section">
+    <div class="list-heading">
+      <h2>Administrator logins</h2>
+      <span class="count-pill">{{ admin_accounts|length }}</span>
+    </div>
+    <div class="recipient-list">
+      {% for account in admin_accounts %}
+        <article class="panel recipient-card">
+          <div class="recipient-details">
+            <span class="recipient-avatar" aria-hidden="true">{{ account['username'][:1]|upper }}</span>
+            <h3>{{ account['username'] }}</h3>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  </section>
+{% endblock %}

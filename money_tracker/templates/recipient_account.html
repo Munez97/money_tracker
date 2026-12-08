@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% block title %}Recipient accounts · Money Tracker{% endblock %}
+
+{% block content %}
+  <section class="section-heading">
+    <div>
+      <p class="eyebrow">Account management</p>
+      <h1>Create recipient accounts</h1>
+      <p class="muted">New recipient profiles start inactive. Activate a profile to view its display name and picture; deactivation hides those details without disabling sign-in.</p>
+    </div>
+  </section>
+
+  <section class="panel recipient-form-panel">
+    <h2>New recipient login</h2>
+    <form class="form-stack" method="post" action="{{ url_for('create_recipient_account') }}">
+      {{ form.hidden_tag() }}
+      <div class="field">
+        {{ form.username.label }}
+        {{ form.username(autocomplete="username", placeholder="Login username") }}
+        {% for error in form.username.errors %}
+          <span class="field-error">{{ error }}</span>
+        {% endfor %}
+      </div>
+      <div class="field">
+        {{ form.recipient_name.label }}
+        {{ form.recipient_name(placeholder="Recipient name or organization") }}
+        {% for error in form.recipient_name.errors %}
+          <span class="field-error">{{ error }}</span>
+        {% endfor %}
+      </div>
+      <div class="field">
+        {{ form.password.label }}
+        {{ form.password(autocomplete="new-password", placeholder="At least 8 characters") }}
+        {% for error in form.password.errors %}
+          <span class="field-error">{{ error }}</span>
+        {% endfor %}
+      </div>
+      {{ form.submit(class_="button button-primary") }}
+    </form>
+  </section>
+
+  <section class="recipient-list-section">
+    <div class="list-heading">
+      <h2>Your recipient accounts</h2>
+      <span class="count-pill">{{ recipient_accounts|length }}</span>
+    </div>
+    <div class="recipient-list">
+      {% for account in recipient_accounts %}
+        <article class="panel recipient-card">
+          <div class="recipient-details">
+            {% if account['is_active'] and account['profile_picture'] %}
+              <img
+                class="recipient-avatar-image"
+                src="{{ url_for('recipient_profile_picture', account_id=account['id']) }}"
+                alt="Profile picture for {{ account['recipient_name'] or account['username'] }}">
+            {% else %}
+              <span class="recipient-avatar" aria-hidden="true">{{ (account['recipient_name'] if account['is_active'] else account['username'])[:1]|upper }}</span>
+            {% endif %}
+            <div>
+              {% if account['is_active'] %}
+                <h3>{{ account['recipient_name'] or account['username'] }}</h3>
+              {% else %}
+                <h3>Profile hidden until activated</h3>
+              {% endif %}
+              <p>Username: {{ account['username'] }}</p>
+              <span class="status-pill {{ 'status-reviewed' if account['is_active'] else 'status-pending' }}">
+                {{ 'Active' if account['is_active'] else 'Inactive' }}
+              </span>
+            </div>
+          </div>
+          <div class="recipient-actions">
+            <form method="post" action="{{ url_for('toggle_recipient_active', account_id=account['id']) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="button button-quiet" type="submit">
+                {{ 'Deactivate profile' if account['is_active'] else 'Activate profile' }}
+              </button>
+            </form>
+            {% if is_main_admin %}
+              <form method="post" action="{{ url_for('promote_recipient_account', account_id=account['id']) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="button button-quiet" type="submit">Make administrator</button>
+              </form>
+            {% endif %}
+          </div>
+        </article>
+      {% else %}
+        <div class="panel empty-state">
+          <h3>No recipient accounts yet</h3>
+          <p>Create the first recipient login above.</p>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+{% endblock %}

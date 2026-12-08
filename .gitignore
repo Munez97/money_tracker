@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+money_tracker.zip
+site.db
+money_tracker/private_submissions/
+money_tracker/private_profile_pictures/
+money_tracker/private_charts/
+money_tracker/site.db

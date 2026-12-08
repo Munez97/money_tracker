@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard · Money Tracker{% endblock %}
+
+{% block content %}
+  <section class="panel welcome-panel">
+    <p class="eyebrow">Your workspace</p>
+    <h1>Welcome, {{ session.get('username') }}.</h1>
+    {% if session.get('role') == 'admin' %}
+      <p class="muted">Send money, manage recipients, review activity, and view totals.</p>
+      <div class="dashboard-actions">
+        <a class="button button-primary dashboard-action" href="{{ url_for('recipients') }}">Manage recipients</a>
+        <a class="button button-quiet dashboard-action" href="{{ url_for('payments') }}">View payments</a>
+        <a class="button button-quiet dashboard-action" href="{{ url_for('summary') }}">View summary</a>
+      </div>
+    {% else %}
+      <p class="muted">Submit a judgment, status explanation, essay, or supporting file for the administrator to review.</p>
+      <div class="dashboard-actions">
+        <a class="button button-primary dashboard-action" href="{{ url_for('submissions') }}">Open submissions</a>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

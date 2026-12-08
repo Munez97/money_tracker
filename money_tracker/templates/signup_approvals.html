@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block title %}Signup approvals · Money Tracker{% endblock %}
+
+{% block content %}
+  <section class="section-heading">
+    <div>
+      <p class="eyebrow">Account management</p>
+      <h1>Signup approvals</h1>
+      <p class="muted">Self-registered accounts cannot sign in until an administrator approves them.</p>
+    </div>
+  </section>
+
+  <section class="recipient-list-section">
+    <div class="list-heading">
+      <h2>Pending signups</h2>
+      <span class="count-pill">{{ accounts|length }}</span>
+    </div>
+    <div class="recipient-list">
+      {% for account in accounts %}
+        <article class="panel recipient-card">
+          <div class="recipient-details">
+            <span class="recipient-avatar" aria-hidden="true">{{ account['username'][:1]|upper }}</span>
+            <div>
+              <h3>{{ account['recipient_name'] }}</h3>
+              <p>Username: {{ account['username'] }}</p>
+            </div>
+          </div>
+          <div class="recipient-actions">
+            <form method="post" action="{{ url_for('approve_signup', account_id=account['id']) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="button button-primary" type="submit">Approve account</button>
+            </form>
+            <form method="post" action="{{ url_for('delete_signup', account_id=account['id']) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="button button-danger" type="submit">Delete</button>
+            </form>
+          </div>
+        </article>
+      {% else %}
+        <div class="panel empty-state">
+          <h3>No pending signups</h3>
+          <p>New self-registered accounts awaiting approval will appear here.</p>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+{% endblock %}

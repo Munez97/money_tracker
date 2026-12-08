@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% if editing %}
+  {% set page_title = "Edit recipient · Money Tracker" %}
+{% else %}
+  {% set page_title = "Recipients · Money Tracker" %}
+{% endif %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block content %}
+  <section class="section-heading">
+    <div>
+      <p class="eyebrow">Group contacts</p>
+      <h1>{% if editing %}Edit recipient{% else %}Recipients{% endif %}</h1>
+      <p class="muted">Save contact details for the people you send money to.</p>
+    </div>
+  </section>
+
+  <section class="panel recipient-form-panel">
+    <h2>{% if editing %}Update details{% else %}Add a recipient{% endif %}</h2>
+    <form
+      class="form-stack"
+      method="post"
+      action="{% if editing %}{{ url_for('edit_recipient', recipient_id=recipient['id']) }}{% else %}{{ url_for('recipients') }}{% endif %}"
+    >
+      {{ form.hidden_tag() }}
+      <div class="field">
+        {{ form.name.label }}
+        {{ form.name(placeholder="Full name", maxlength="100", autocomplete="off") }}
+        {% for error in form.name.errors %}
+          <span class="field-error">{{ error }}</span>
+        {% endfor %}
+      </div>
+      <div class="field">
+        {{ form.phone.label }}
+        {{ form.phone(placeholder="Phone number (optional)", maxlength="40", autocomplete="tel") }}
+        {% for error in form.phone.errors %}
+          <span class="field-error">{{ error }}</span>
+        {% endfor %}
+      </div>
+      <div class="field">
+        {{ form.notes.label }}
+        {{ form.notes(placeholder="Helpful details (optional)", maxlength="1000", rows="3") }}
+        {% for error in form.notes.errors %}
+          <span class="field-error">{{ error }}</span>
+        {% endfor %}
+      </div>
+      <div class="form-actions">
+        {{ form.submit(class_="button button-primary") }}
+        {% if editing %}
+          <a class="button button-quiet" href="{{ url_for('recipients') }}">Cancel</a>
+        {% endif %}
+      </div>
+    </form>
+  </section>
+
+  {% if not editing %}
+    <section class="recipient-list-section">
+      <div class="list-heading">
+        <h2>Your recipients</h2>
+        <span class="count-pill">{{ recipients|length }}</span>
+      </div>
+      <div class="recipient-list">
+        {% for item in recipients %}
+          <article class="panel recipient-card">
+            <div class="recipient-details">
+              <span class="recipient-avatar" aria-hidden="true">{{ item['name'][:1]|upper }}</span>
+              <div>
+                <h3>{{ item['name'] }}</h3>
+                {% if item['phone'] %}<p>{{ item['phone'] }}</p>{% endif %}
+                {% if item['notes'] %}<p class="recipient-notes">{{ item['notes'] }}</p>{% endif %}
+              </div>
+            </div>
+            <div class="recipient-actions">
+              <a class="button button-quiet" href="{{ url_for('edit_recipient', recipient_id=item['id']) }}">Edit</a>
+              <form method="post" action="{{ url_for('delete_recipient', recipient_id=item['id']) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="button button-danger" type="submit">Delete</button>
+              </form>
+            </div>
+          </article>
+        {% else %}
+          <div class="panel empty-state">
+            <h3>No recipients yet</h3>
+            <p>Add your first recipient using the form above.</p>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+{% endblock %}

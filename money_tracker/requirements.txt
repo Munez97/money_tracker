@@ -1,0 +1,6 @@
+Flask
+Flask-WTF
+Pillow
+pandas
+matplotlib
+python-dotenv

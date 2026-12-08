@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block title %}{% if is_admin %}Judgments{% else %}My submissions{% endif %} · Money Tracker{% endblock %}
+
+{% block content %}
+  <section class="section-heading">
+    <div>
+      <p class="eyebrow">{% if is_admin %}Recipient responses{% else %}Recipient portal{% endif %}</p>
+      <h1>{% if is_admin %}Judgments to review{% else %}My submissions{% endif %}</h1>
+      <p class="muted">
+        {% if is_admin %}
+          Read recipient judgments, open supporting files, and mark reviewed items.
+        {% else %}
+          Send a status judgment, explanation, essay, or supporting file to your administrator.
+        {% endif %}
+      </p>
+    </div>
+  </section>
+
+  {% if not is_admin %}
+    <section class="panel submission-form-panel">
+      <h2>New submission</h2>
+      <form class="submission-form" method="post" enctype="multipart/form-data" action="{{ url_for('submissions') }}">
+        {{ form.hidden_tag() }}
+        <div class="field submission-judgment">
+          {{ form.judgment.label }}
+          {{ form.judgment(placeholder="Write your status judgment, explanation, or essay...", maxlength="5000", rows="7") }}
+          {% for error in form.judgment.errors %}
+            <span class="field-error">{{ error }}</span>
+          {% endfor %}
+        </div>
+        <div class="field">
+          {{ form.payment_id.label }}
+          {{ form.payment_id() }}
+        </div>
+        <div class="field">
+          {{ form.file.label }}
+          {{ form.file(accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.txt,.csv") }}
+          {% for error in form.file.errors %}
+            <span class="field-error">{{ error }}</span>
+          {% endfor %}
+          <span class="field-hint">PDF, PNG/JPG, DOC/DOCX, TXT, or CSV. Maximum 10 MB.</span>
+        </div>
+        {{ form.submit(class_="button button-primary") }}
+      </form>
+    </section>
+  {% endif %}
+
+  <section class="submission-list-section">
+    <div class="list-heading">
+      <h2>{% if is_admin %}Incoming submissions{% else %}Submission history{% endif %}</h2>
+      <span class="count-pill">{{ submissions|length }}</span>
+    </div>
+    <div class="submission-list">
+      {% for item in submissions %}
+        <article class="panel submission-card">
+          <div class="submission-card-head">
+            <div>
+              {% if is_admin %}
+                <h3>{{ item['recipient_name'] or item['username'] }}</h3>
+                <p class="submission-meta">Recipient account: {{ item['username'] }}</p>
+              {% else %}
+                <h3>{{ "Supporting submission" if item['file_name'] else "Written submission" }}</h3>
+              {% endif %}
+              <p class="submission-meta">{{ item['created_at'] }}</p>
+            </div>
+            <span class="status-pill status-{{ item['status'] }}">{{ item['status']|title }}</span>
+          </div>
+          {% if item['judgment'] %}
+            <p class="submission-text">{{ item['judgment'] }}</p>
+          {% else %}
+            <p class="submission-text muted">No written text was provided.</p>
+          {% endif %}
+          <div class="submission-card-actions">
+            {% if item['file_name'] %}
+              <a class="button button-quiet" href="{{ url_for('download_submission', submission_id=item['id']) }}">
+                Download {{ item['file_name'] }}
+              </a>
+            {% endif %}
+            {% if is_admin and item['status'] == 'pending' %}
+              <form method="post" action="{{ url_for('review_submission', submission_id=item['id']) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="button button-primary" type="submit">Mark reviewed</button>
+              </form>
+            {% endif %}
+          </div>
+        </article>
+      {% else %}
+        <div class="panel empty-state">
+          <h3>No submissions yet</h3>
+          <p>{% if is_admin %}Incoming recipient responses will appear here.{% else %}Create your first submission above.{% endif %}</p>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+{% endblock %}

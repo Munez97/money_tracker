@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block title %}Summary · Money Tracker{% endblock %}
+
+{% block content %}
+  <section class="section-heading">
+    <div>
+      <p class="eyebrow">Your numbers</p>
+      <h1>Payment summary</h1>
+      <p class="muted">A clear view of what you have sent and when.</p>
+    </div>
+  </section>
+
+  <section class="summary-total panel">
+    <div>
+      <p class="eyebrow">Total sent overall</p>
+      <h2>{{ "{:,.2f}".format(total_sent) }}</h2>
+    </div>
+    <span class="summary-total-mark" aria-hidden="true">+</span>
+  </section>
+
+  <section class="summary-section">
+    <div class="list-heading">
+      <h2>By recipient</h2>
+      <span class="count-pill">{{ recipient_summaries|length }}</span>
+    </div>
+    <div class="panel table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Recipient</th>
+            <th class="amount-cell">Total sent</th>
+            <th class="amount-cell">Payments</th>
+            <th class="amount-cell">Average</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for recipient in recipient_summaries %}
+            <tr>
+              <td class="table-primary-cell">{{ recipient['recipient_name'] }}</td>
+              <td class="amount-cell">{{ "%.2f"|format(recipient['total']) }}</td>
+              <td class="amount-cell">{{ recipient['payment_count'] }}</td>
+              <td class="amount-cell">{{ "%.2f"|format(recipient['average']) }}</td>
+            </tr>
+          {% else %}
+            <tr><td class="table-empty" colspan="4">Add recipients to see totals here.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="summary-section monthly-summary">
+    <div class="list-heading">
+      <h2>By month</h2>
+      <span class="count-pill">{{ monthly_totals|length }}</span>
+    </div>
+    <div class="monthly-layout">
+      <div class="panel chart-panel">
+        <img
+          src="{{ url_for('summary_chart', v=chart_version) }}"
+          alt="Bar chart showing monthly payment totals"
+          class="monthly-chart"
+        >
+      </div>
+      <div class="panel table-wrap monthly-table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Month</th><th class="amount-cell">Total sent</th></tr>
+          </thead>
+          <tbody>
+            {% for item in monthly_totals %}
+              <tr>
+                <td class="table-primary-cell">{{ item['month'] }}</td>
+                <td class="amount-cell">{{ "%.2f"|format(item['amount']) }}</td>
+              </tr>
+            {% else %}
+              <tr><td class="table-empty" colspan="2">No monthly totals yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+{% endblock %}
